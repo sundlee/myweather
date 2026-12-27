@@ -133,9 +133,9 @@ export function WeatherDashboard() {
             loading && "opacity-60"
           )}
         >
-          <CurrentCard weather={weather} unit={unit} city={city} className="md:col-span-5 lg:col-span-4 lg:row-span-2" />
+          <CurrentCard weather={weather} unit={unit} city={city} className="md:col-span-5 lg:col-span-4" />
           <StatsGrid weather={weather} unit={unit} className="md:col-span-7 lg:col-span-8" />
-          <HourlyCard weather={weather} unit={unit} className="md:col-span-12 lg:col-span-8" />
+          <HourlyCard weather={weather} unit={unit} className="md:col-span-12" />
           <DailyCard weather={weather} unit={unit} className="md:col-span-7 lg:col-span-8" />
           <div className="grid gap-4 md:col-span-5 lg:col-span-4">
             <SunCard weather={weather} />
@@ -173,13 +173,13 @@ function ThemeToggle() {
 function DashboardSkeleton() {
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
-      <Skeleton className="h-80 md:col-span-5 lg:col-span-4 lg:row-span-2 lg:h-auto" />
+      <Skeleton className="h-72 md:col-span-5 lg:col-span-4" />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 md:col-span-7 lg:col-span-8">
         {Array.from({ length: 8 }).map((_, i) => (
-          <Skeleton key={i} className="h-24" />
+          <Skeleton key={i} className="h-24 md:h-auto" />
         ))}
       </div>
-      <Skeleton className="h-72 md:col-span-12 lg:col-span-8" />
+      <Skeleton className="h-72 md:col-span-12" />
       <Skeleton className="h-96 md:col-span-7 lg:col-span-8" />
       <Skeleton className="h-96 md:col-span-5 lg:col-span-4" />
     </div>

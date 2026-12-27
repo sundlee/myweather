@@ -1,7 +1,10 @@
 "use client"
 
+import { useEffect, useRef, useState } from "react"
 import {
   CalendarDays,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Cloud,
   Droplets,
@@ -21,7 +24,8 @@ import {
 } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
 import {
@@ -79,23 +83,30 @@ export function CurrentCard({ weather, unit, city, className }: CardProps & { ci
   const Icon = cond.icon
 
   return (
-    <Card className={cn("relative bg-linear-to-br from-primary/10 via-card to-card", className)}>
+    <Card className={cn("relative bg-linear-to-br from-primary/10 via-card to-card [--card-spacing:--spacing(3)]", className)}>
       <CardHeader>
-        <CardDescription className="flex items-center gap-1.5">
-          <MapPin className="size-3.5 text-primary" />
-          {cityLabel(city) || "현재 위치"}
-        </CardDescription>
-        <CardTitle className="text-2xl font-semibold">{city.name}</CardTitle>
+        <div className="flex min-w-0 items-baseline gap-2">
+          <CardTitle className="truncate text-xl font-semibold">{city.name}</CardTitle>
+          <CardDescription className="flex min-w-0 items-center gap-1 text-xs">
+            <MapPin className="size-3 shrink-0 text-primary" />
+            <span className="truncate">{cityLabel(city) || "현재 위치"}</span>
+          </CardDescription>
+        </div>
+        <CardAction
+          className="row-span-1 flex items-center gap-1 self-center text-xs text-muted-foreground"
+          title="현지 시각 기준"
+        >
+          <Clock className="size-3" />
+          현지 {formatClock(current.time)}
+        </CardAction>
       </CardHeader>
-      <CardContent className="flex flex-1 flex-col gap-5">
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <div className="text-7xl font-light tracking-tighter tabular-nums">
-              {formatTemp(current.temperature, unit)}
-            </div>
-            <div className="mt-1 text-lg font-medium">{cond.label}</div>
+      <CardContent className="flex flex-1 flex-col justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="text-5xl font-light tracking-tighter tabular-nums">
+            {formatTemp(current.temperature, unit)}
           </div>
-          <Icon className={cn("size-24 shrink-0 stroke-[1.25]", cond.tone)} />
+          <div className="text-base font-medium">{cond.label}</div>
+          <Icon className={cn("ml-auto size-14 shrink-0 stroke-[1.25]", cond.tone)} />
         </div>
 
         <div className="flex flex-wrap gap-2">
@@ -118,10 +129,12 @@ export function CurrentCard({ weather, unit, city, className }: CardProps & { ci
             const pc = getCondition(part.point.weatherCode, part.point.isDay)
             const PartIcon = pc.icon
             return (
-              <div key={part.point.time} className="flex flex-col items-center gap-1.5 rounded-lg border bg-card/60 py-2.5">
+              <div key={part.point.time} className="flex flex-col items-center gap-1 rounded-lg border bg-card/60 py-1.5">
                 <span className="text-xs text-muted-foreground">{part.label}</span>
-                <PartIcon className={cn("size-5", pc.tone)} />
-                <span className="text-sm font-semibold tabular-nums">{formatTemp(part.point.temperature, unit)}</span>
+                <span className="flex items-center gap-1 text-sm font-semibold tabular-nums">
+                  <PartIcon className={cn("size-4", pc.tone)} />
+                  {formatTemp(part.point.temperature, unit)}
+                </span>
                 <span className="flex items-center gap-0.5 text-[11px] text-muted-foreground tabular-nums">
                   <Droplets className="size-3" />
                   {part.point.precipitationProbability}%
@@ -131,12 +144,8 @@ export function CurrentCard({ weather, unit, city, className }: CardProps & { ci
           })}
         </div>
 
-        <p className="mt-auto rounded-lg bg-muted/60 p-3 text-sm leading-relaxed text-muted-foreground">
+        <p className="rounded-lg bg-muted/60 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
           {buildSummary(weather)}
-        </p>
-        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <Clock className="size-3" />
-          현지 시각 {formatClock(current.time)} 기준
         </p>
       </CardContent>
     </Card>
@@ -157,7 +166,7 @@ function StatTile({
   sub?: React.ReactNode
 }) {
   return (
-    <Card size="sm" className="gap-1.5">
+    <Card size="sm" className="justify-center gap-1.5">
       <CardContent className="flex flex-col gap-1.5">
         <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <Icon className="size-3.5" />
@@ -243,7 +252,45 @@ export function StatsGrid({ weather, unit, className }: CardProps) {
 
 const COL = 64 // px, 시간 한 칸 너비
 
+// 가로 스크롤 영역의 좌우 이동 가능 여부와 이동 함수
+function useHorizontalScroll() {
+  const ref = useRef<HTMLDivElement>(null)
+  const [canScroll, setCanScroll] = useState({ left: false, right: false })
+
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const update = () => {
+      // 소수점 스크롤 위치 때문에 1px 여유를 둔다.
+      const left = el.scrollLeft > 1
+      const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 1
+      setCanScroll((prev) => (prev.left === left && prev.right === right ? prev : { left, right }))
+    }
+    // observe 직후 한 번 호출되므로 초기 상태도 여기서 정해진다.
+    const observer = new ResizeObserver(update)
+    observer.observe(el)
+    if (el.firstElementChild) observer.observe(el.firstElementChild)
+    el.addEventListener("scroll", update, { passive: true })
+    return () => {
+      observer.disconnect()
+      el.removeEventListener("scroll", update)
+    }
+  }, [])
+
+  const scroll = (direction: -1 | 1) => {
+    const el = ref.current
+    if (!el) return
+    // 보이는 칸 수보다 한 칸 적게 이동해 앞뒤 맥락을 남긴다.
+    const cols = Math.max(1, Math.floor(el.clientWidth / COL) - 1)
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    el.scrollBy({ left: direction * cols * COL, behavior: reduceMotion ? "auto" : "smooth" })
+  }
+
+  return { ref, canScroll, scroll }
+}
+
 export function HourlyCard({ weather, unit, className }: CardProps) {
+  const { ref: viewportRef, canScroll, scroll } = useHorizontalScroll()
   const hours = weather.hourly
   const temps = hours.map((h) => convertTemp(h.temperature, unit))
   const min = Math.min(...temps)
@@ -277,9 +324,31 @@ export function HourlyCard({ weather, unit, className }: CardProps) {
             최대 강수확률 <b className="text-foreground">{maxProb}%</b>
           </span>
         </CardDescription>
+        {(canScroll.left || canScroll.right) && (
+          <CardAction className="flex gap-1">
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="이전 시간대 보기"
+              disabled={!canScroll.left}
+              onClick={() => scroll(-1)}
+            >
+              <ChevronLeft />
+            </Button>
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="다음 시간대 보기"
+              disabled={!canScroll.right}
+              onClick={() => scroll(1)}
+            >
+              <ChevronRight />
+            </Button>
+          </CardAction>
+        )}
       </CardHeader>
       <CardContent className="px-0">
-        <ScrollArea className="w-full">
+        <ScrollArea className="w-full" viewportRef={viewportRef}>
           <div className="px-4 pb-3" style={{ width: hours.length * COL + 32 }}>
             {/* 시간 / 아이콘 / 기온 */}
             <div className="flex">
